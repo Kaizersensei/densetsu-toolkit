@@ -1,0 +1,45 @@
+INSERT OR IGNORE INTO terrain3d_surface_families(
+	terrain3d_surface_family_id,
+	display_name,
+	semantic_slot_key,
+	shader_family,
+	visual_driver_defaults_json,
+	family_role,
+	state_layer,
+	temperature_band,
+	logical_family,
+	status,
+	notes,
+	created_at,
+	updated_at
+) VALUES
+	(
+		'surface_family_grass_wet_overlay',
+		'Grass Wet Overlay',
+		'grass',
+		'terrain3d_slot_material',
+		'{"overlay_slot_hint":"grass","wetness_response":1.0,"snow_response":0.0,"overlay_priority":"state"}',
+		'overlay',
+		'wet',
+		'temperate',
+		'grass',
+		'draft',
+		'Optional wet-state overlay for grass-family floors, suitable for marsh, riverbank, or rain-heavy biome variants.',
+		strftime('%s','now'),
+		strftime('%s','now')
+	),
+	(
+		'surface_family_grass_underwater_overlay',
+		'Grass Underwater Overlay',
+		'grass',
+		'terrain3d_slot_material',
+		'{"overlay_slot_hint":"grass","wetness_response":1.0,"snow_response":0.0,"overlay_priority":"state","underwater":true}',
+		'overlay',
+		'underwater',
+		'temperate',
+		'grass',
+		'draft',
+		'Optional underwater-state overlay for grass-family floors when submerged grasslike terrain detail is desired by the authored terrain setup.',
+		strftime('%s','now'),
+		strftime('%s','now')
+	);

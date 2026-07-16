@@ -1,0 +1,30 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://shaders/environment/terrain3d_material_share.gdshader" id="1_7f42u"]
+
+[resource]
+shader = ExtResource("1_7f42u")
+shader_parameter/base_use_albedo_texture = false
+shader_parameter/base_albedo_color = Color(1, 1, 1, 1)
+shader_parameter/base_uv_scale = Vector2(1, 1)
+shader_parameter/base_uv_offset = Vector2(0, 0)
+shader_parameter/base_use_normal_texture = false
+shader_parameter/base_normal_scale = 1.0
+shader_parameter/base_roughness = 0.8
+shader_parameter/base_specular = 0.5
+shader_parameter/base_metallic = 0.0
+shader_parameter/terrain3d_share_enabled = true
+shader_parameter/terrain3d_share_strength = 1.0
+shader_parameter/terrain3d_share_upward_min_dot = -1.0
+shader_parameter/terrain3d_share_upward_max_dot = 1.0
+shader_parameter/terrain3d_share_use_mask_texture = false
+shader_parameter/terrain3d_share_mask_uv_scale = Vector2(1, 1)
+shader_parameter/terrain3d_share_mask_uv_offset = Vector2(0, 0)
+shader_parameter/terrain3d_share_mask_strength = 1.0
+shader_parameter/terrain3d_blend_sharpness = 0.5
+shader_parameter/terrain3d_enable_projection = true
+shader_parameter/terrain3d_projection_threshold = 0.8
+shader_parameter/terrain3d_vertex_spacing = 1.0
+shader_parameter/terrain3d_region_size = 1024.0
+shader_parameter/terrain3d_region_texel_size = 0.0009765625
+shader_parameter/terrain3d_region_map_size = 32

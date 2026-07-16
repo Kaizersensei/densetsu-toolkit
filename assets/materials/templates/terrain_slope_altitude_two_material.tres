@@ -1,0 +1,39 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://c4ji7aln0113s"]
+
+[ext_resource type="Shader" uid="uid://bdy4ist0v8txa" path="res://assets/materials/templates/terrain_slope_altitude_two_material.gdshader" id="1_2mat"]
+[ext_resource type="Script" uid="uid://udo0on3rtc8p" path="res://assets/materials/templates/TerrainSlopeAltitudeTwoMaterialShaderMaterial.gd" id="2_script"]
+[ext_resource type="Texture2D" path="res://assets/textures/Densetsu/terrain/!!good/texture-010.png" id="2_w655w"]
+[ext_resource type="Texture2D" uid="uid://bw05yge1adkt4" path="res://assets/textures/Densetsu/terrain/!!good/texture-069.png" id="3_5up2f"]
+[ext_resource type="Texture2D" path="res://assets/textures/Densetsu/terrain/!!good/texture-010_normal.png" id="4_0gdn8"]
+[ext_resource type="Texture2D" uid="uid://cgbu1xaryadwm" path="res://assets/textures/Densetsu/terrain/!!good/texture-068_normal.png" id="5_dj48m"]
+
+[resource]
+resource_name = "TerrainSlopeAltitudeTwoMaterial"
+render_priority = 0
+script = ExtResource("2_script")
+shader = ExtResource("1_2mat")
+shader_parameter/albedo_texture_a = ExtResource("2_w655w")
+shader_parameter/albedo_tint_a = Color(1, 1, 1, 1)
+shader_parameter/normal_texture_a = ExtResource("4_0gdn8")
+shader_parameter/normal_scale_a = 1.0
+shader_parameter/roughness_multiplier_a = 1.0
+shader_parameter/metallic_multiplier_a = 1.0
+shader_parameter/uv_scale_a = Vector2(1, 1)
+shader_parameter/uv_offset_a = Vector2(0, 0)
+shader_parameter/albedo_texture_b = ExtResource("3_5up2f")
+shader_parameter/albedo_tint_b = Color(1, 1, 1, 1)
+shader_parameter/normal_texture_b = ExtResource("5_dj48m")
+shader_parameter/normal_scale_b = 1.0
+shader_parameter/roughness_multiplier_b = 1.0
+shader_parameter/metallic_multiplier_b = 1.0
+shader_parameter/uv_scale_b = Vector2(1, 1)
+shader_parameter/uv_offset_b = Vector2(0, 0)
+shader_parameter/slope_start_degrees = 25.0
+shader_parameter/slope_end_degrees = 55.0
+shader_parameter/invert_slope = false
+shader_parameter/slope_influence = 1.0
+shader_parameter/altitude_start = 0.0
+shader_parameter/altitude_end = 10.0
+shader_parameter/invert_altitude = false
+shader_parameter/altitude_influence = 0.0
+shader_parameter/blend_bias = 0.0

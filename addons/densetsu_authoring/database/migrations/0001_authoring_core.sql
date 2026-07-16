@@ -1,0 +1,36 @@
+CREATE TABLE IF NOT EXISTS biomes (
+	id TEXT PRIMARY KEY,
+	display_name TEXT NOT NULL,
+	tags_json TEXT NOT NULL DEFAULT '[]',
+	density REAL NOT NULL DEFAULT 1.0,
+	notes TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS material_profiles (
+	id TEXT PRIMARY KEY,
+	display_name TEXT NOT NULL,
+	notes TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS water_systems (
+	id TEXT PRIMARY KEY,
+	display_name TEXT NOT NULL,
+	river_profile_id TEXT NOT NULL DEFAULT '',
+	notes TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS map_assignments (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	map_path TEXT NOT NULL,
+	domain TEXT NOT NULL,
+	target_id TEXT NOT NULL,
+	notes TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS compiler_reports (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	domain TEXT NOT NULL,
+	status TEXT NOT NULL,
+	summary TEXT NOT NULL DEFAULT '',
+	created_at TEXT NOT NULL
+);

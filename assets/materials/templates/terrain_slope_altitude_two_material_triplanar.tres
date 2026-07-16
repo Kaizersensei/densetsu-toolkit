@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" uid="uid://bdy4ist0v8txa" path="res://assets/materials/templates/terrain_slope_altitude_two_material.gdshader" id="1_shader"]
+[ext_resource type="Script" path="res://assets/materials/templates/TerrainSlopeAltitudeTwoMaterialTriplanarShaderMaterial.gd" id="2_script"]
+
+[resource]
+resource_name = "TerrainSlopeAltitudeTwoMaterialTriplanar"
+script = ExtResource("2_script")
+shader = ExtResource("1_shader")
+shader_parameter/projection_mode = 2

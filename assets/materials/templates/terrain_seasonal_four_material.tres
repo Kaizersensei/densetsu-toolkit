@@ -1,0 +1,38 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://assets/materials/templates/terrain_seasonal_four_material.gdshader" id="1_4season"]
+
+[resource]
+resource_name = "TerrainSeasonalFourMaterial"
+shader = ExtResource("1_4season")
+shader_parameter/use_calendar_globals = true
+shader_parameter/current_month = 3
+shader_parameter/current_day = 14
+shader_parameter/leap_year = false
+shader_parameter/season_crossfade_days = 10.0
+shader_parameter/fallback_season_index = 0
+shader_parameter/fallback_season_crossfade = 0.0
+shader_parameter/spring_albedo_tint = Color(1, 1, 1, 1)
+shader_parameter/spring_normal_scale = 1.0
+shader_parameter/spring_roughness_multiplier = 1.0
+shader_parameter/spring_metallic_multiplier = 1.0
+shader_parameter/spring_uv_scale = Vector2(1, 1)
+shader_parameter/spring_uv_offset = Vector2(0, 0)
+shader_parameter/summer_albedo_tint = Color(1, 1, 1, 1)
+shader_parameter/summer_normal_scale = 1.0
+shader_parameter/summer_roughness_multiplier = 1.0
+shader_parameter/summer_metallic_multiplier = 1.0
+shader_parameter/summer_uv_scale = Vector2(1, 1)
+shader_parameter/summer_uv_offset = Vector2(0, 0)
+shader_parameter/autumn_albedo_tint = Color(1, 1, 1, 1)
+shader_parameter/autumn_normal_scale = 1.0
+shader_parameter/autumn_roughness_multiplier = 1.0
+shader_parameter/autumn_metallic_multiplier = 1.0
+shader_parameter/autumn_uv_scale = Vector2(1, 1)
+shader_parameter/autumn_uv_offset = Vector2(0, 0)
+shader_parameter/winter_albedo_tint = Color(1, 1, 1, 1)
+shader_parameter/winter_normal_scale = 1.0
+shader_parameter/winter_roughness_multiplier = 1.0
+shader_parameter/winter_metallic_multiplier = 1.0
+shader_parameter/winter_uv_scale = Vector2(1, 1)
+shader_parameter/winter_uv_offset = Vector2(0, 0)

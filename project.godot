@@ -1,0 +1,50 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[application]
+
+config/name="Densetsu Toolkit"
+run/main_scene="res://scenes/minimal_toolkit_validation.tscn"
+config/features=PackedStringArray("4.6")
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/densetsu_authoring/plugin.cfg", "res://addons/densetsu_geometry_obj_export/plugin.cfg", "res://addons/densetsu_tool_suite/plugin.cfg", "res://addons/project_audit/plugin.cfg")
+
+[shader_globals]
+
+densetsu_calendar_available={
+"type": "bool",
+"value": false
+}
+densetsu_calendar_month={
+"type": "int",
+"value": 0
+}
+densetsu_calendar_day={
+"type": "int",
+"value": 0
+}
+densetsu_calendar_leap_year={
+"type": "bool",
+"value": false
+}
+densetsu_env_wetness_amount={
+"type": "float",
+"value": 0.0
+}
+densetsu_env_snow_amount={
+"type": "float",
+"value": 0.0
+}
+densetsu_env_global_tint={
+"type": "color",
+"value": Color(1, 1, 1, 1)
+}

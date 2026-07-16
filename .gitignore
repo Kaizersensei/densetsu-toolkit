@@ -1,4 +1,5 @@
-.temp/
-.import/
 .godot/
-.temp_build/
+exports/
+user/
+*.tmp
+*.log

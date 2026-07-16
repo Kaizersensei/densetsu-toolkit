@@ -5,6 +5,7 @@ var SUPPORTED_MESH_RESOURCE_EXTS: PackedStringArray = PackedStringArray(["tres",
 const SUPPORTED_OBJ_EXT: String = "obj"
 const FLIP_V_TEXCOORD: bool = true
 const FLIP_FACE_WINDING_FOR_OBJ: bool = true
+var _last_operation_error: String = ""
 
 
 func export_mesh_to_obj(mesh: Mesh, output_obj_path: String, object_name: String = "MeshExport") -> bool:
@@ -14,21 +15,20 @@ func export_mesh_to_obj(mesh: Mesh, output_obj_path: String, object_name: String
 	var export_data: Dictionary = _build_obj_and_mtl_text(mesh, object_name, mtl_file_name)
 	var obj_text: String = str(export_data.get("obj", ""))
 	if obj_text.is_empty():
+		_last_operation_error = "OBJ export produced empty text"
 		return false
 	var mtl_text: String = str(export_data.get("mtl", ""))
 	_ensure_output_dir(output_obj_path)
-	var file: FileAccess = FileAccess.open(output_obj_path, FileAccess.WRITE)
-	if file == null:
+	if not _write_text_file_overwrite(output_obj_path, obj_text):
+		if _last_operation_error.is_empty():
+			_last_operation_error = "OBJ export write failed"
 		return false
-	file.store_string(obj_text)
-	file.close()
 	if not mtl_text.is_empty():
 		var output_mtl_path: String = output_obj_path.get_base_dir().path_join(mtl_file_name)
-		var mtl_file: FileAccess = FileAccess.open(output_mtl_path, FileAccess.WRITE)
-		if mtl_file == null:
+		if not _write_text_file_overwrite(output_mtl_path, mtl_text):
+			if _last_operation_error.is_empty():
+				_last_operation_error = "MTL export write failed"
 			return false
-		mtl_file.store_string(mtl_text)
-		mtl_file.close()
 	return true
 
 
@@ -69,6 +69,153 @@ func convert_mesh_resource_paths_to_obj(paths: PackedStringArray, editor_iface: 
 		"failed": failed,
 		"skipped": skipped,
 		"paths": converted_paths
+	}
+
+
+func scale_mesh_files_overwrite(paths: PackedStringArray, factor: float, editor_iface: EditorInterface = null) -> Dictionary:
+	_last_operation_error = ""
+	var files: PackedStringArray = _expand_paths(paths)
+	var scaled: int = 0
+	var skipped: int = 0
+	var failed: int = 0
+	var updated_paths: PackedStringArray = PackedStringArray()
+	var errors: PackedStringArray = PackedStringArray()
+
+	if is_nan(factor) or is_inf(factor) or is_zero_approx(factor):
+		return {
+			"ok": false,
+			"scaled": 0,
+			"failed": files.size(),
+			"skipped": 0,
+			"paths": updated_paths,
+			"error": "Scale factor must be finite and non-zero."
+		}
+
+	for file_path in files:
+		var ext: String = file_path.get_extension().to_lower()
+		var ok: bool = false
+		match ext:
+			SUPPORTED_OBJ_EXT:
+				ok = _scale_obj_file_overwrite(file_path, factor)
+			"tres", "res":
+				ok = _scale_mesh_resource_overwrite(file_path, factor)
+			_:
+				skipped += 1
+				continue
+		if not ok:
+			failed += 1
+			var detail: String = _last_operation_error if not _last_operation_error.is_empty() else "scale transform/save failed"
+			errors.append("%s :: %s" % [file_path, detail])
+			continue
+		scaled += 1
+		updated_paths.append(file_path)
+		_refresh_path(file_path, editor_iface)
+
+	return {
+		"ok": failed == 0 and scaled > 0,
+		"scaled": scaled,
+		"failed": failed,
+		"skipped": skipped,
+		"paths": updated_paths,
+		"errors": errors
+	}
+
+
+func flip_mesh_files_overwrite(paths: PackedStringArray, axis_scale: Vector3, editor_iface: EditorInterface = null) -> Dictionary:
+	_last_operation_error = ""
+	var files: PackedStringArray = _expand_paths(paths)
+	var flipped: int = 0
+	var skipped: int = 0
+	var failed: int = 0
+	var updated_paths: PackedStringArray = PackedStringArray()
+	var errors: PackedStringArray = PackedStringArray()
+
+	if not _is_valid_axis_scale(axis_scale):
+		return {
+			"ok": false,
+			"flipped": 0,
+			"failed": files.size(),
+			"skipped": 0,
+			"paths": updated_paths,
+			"error": "Axis scale must be finite and non-zero on every component."
+		}
+
+	for file_path in files:
+		var ext: String = file_path.get_extension().to_lower()
+		var ok: bool = false
+		match ext:
+			SUPPORTED_OBJ_EXT:
+				ok = _transform_obj_file_overwrite(file_path, axis_scale)
+			"tres", "res":
+				ok = _transform_mesh_resource_overwrite(file_path, axis_scale)
+			_:
+				skipped += 1
+				continue
+		if not ok:
+			failed += 1
+			var detail: String = _last_operation_error if not _last_operation_error.is_empty() else "flip transform/save failed"
+			errors.append("%s :: %s axis=%s" % [file_path, detail, str(axis_scale)])
+			continue
+		flipped += 1
+		updated_paths.append(file_path)
+		_refresh_path(file_path, editor_iface)
+
+	return {
+		"ok": failed == 0 and flipped > 0,
+		"flipped": flipped,
+		"failed": failed,
+		"skipped": skipped,
+		"paths": updated_paths,
+		"errors": errors
+	}
+
+
+func rotate_mesh_files_overwrite(paths: PackedStringArray, basis: Basis, editor_iface: EditorInterface = null) -> Dictionary:
+	_last_operation_error = ""
+	var files: PackedStringArray = _expand_paths(paths)
+	var rotated: int = 0
+	var skipped: int = 0
+	var failed: int = 0
+	var updated_paths: PackedStringArray = PackedStringArray()
+	var errors: PackedStringArray = PackedStringArray()
+
+	if not _is_valid_basis_transform(basis):
+		return {
+			"ok": false,
+			"rotated": 0,
+			"failed": files.size(),
+			"skipped": 0,
+			"paths": updated_paths,
+			"error": "Rotation basis must be finite."
+		}
+
+	for file_path in files:
+		var ext: String = file_path.get_extension().to_lower()
+		var ok: bool = false
+		match ext:
+			SUPPORTED_OBJ_EXT:
+				ok = _rotate_obj_file_overwrite(file_path, basis)
+			"tres", "res":
+				ok = _rotate_mesh_resource_overwrite(file_path, basis)
+			_:
+				skipped += 1
+				continue
+		if not ok:
+			failed += 1
+			var detail: String = _last_operation_error if not _last_operation_error.is_empty() else "rotate transform/save failed"
+			errors.append("%s :: %s" % [file_path, detail])
+			continue
+		rotated += 1
+		updated_paths.append(file_path)
+		_refresh_path(file_path, editor_iface)
+
+	return {
+		"ok": failed == 0 and rotated > 0,
+		"rotated": rotated,
+		"failed": failed,
+		"skipped": skipped,
+		"paths": updated_paths,
+		"errors": errors
 	}
 
 
@@ -503,6 +650,617 @@ func _replace_scene_paths(scene_path: String, mapping: Dictionary) -> Dictionary
 	return {"ok": true, "changed": true, "count": count}
 
 
+func _scale_obj_file_overwrite(path: String, factor: float) -> bool:
+	var file: FileAccess = FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		_last_operation_error = "OBJ read open failed"
+		return false
+	var text: String = file.get_as_text()
+	file.close()
+	var had_newline: bool = text.ends_with("\n")
+	var lines: PackedStringArray = text.split("\n")
+	var changed: bool = false
+	for i in range(lines.size()):
+		var line: String = lines[i]
+		if not line.begins_with("v ") and not line.begins_with("v\t"):
+			continue
+		var scaled_line: String = _scale_obj_vertex_line(line, factor)
+		if scaled_line.is_empty():
+			_last_operation_error = "OBJ vertex parse failed at line %d" % [i + 1]
+			return false
+		if scaled_line != line:
+			lines[i] = scaled_line
+			changed = true
+	if not changed:
+		return true
+	var output: String = "\n".join(lines)
+	if had_newline:
+		output += "\n"
+	if not _write_text_file_overwrite(path, output):
+		if _last_operation_error.is_empty():
+			_last_operation_error = "OBJ overwrite write failed"
+		return false
+	return true
+
+
+func _transform_obj_file_overwrite(path: String, axis_scale: Vector3) -> bool:
+	var file: FileAccess = FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		_last_operation_error = "OBJ read open failed"
+		return false
+	var text: String = file.get_as_text()
+	file.close()
+	var had_newline: bool = text.ends_with("\n")
+	var lines: PackedStringArray = text.split("\n")
+	var changed: bool = false
+	var flip_winding: bool = _is_negative_handed_transform(axis_scale)
+	for i in range(lines.size()):
+		var line: String = lines[i]
+		var updated_line: String = line
+		var transformed_target_line: bool = false
+		if line.begins_with("v ") or line.begins_with("v\t"):
+			transformed_target_line = true
+			updated_line = _transform_obj_vector3_line(line, axis_scale, false)
+		elif line.begins_with("vn ") or line.begins_with("vn\t"):
+			transformed_target_line = true
+			updated_line = _transform_obj_vector3_line(line, axis_scale, true)
+		elif flip_winding and (line.begins_with("f ") or line.begins_with("f\t")):
+			transformed_target_line = true
+			updated_line = _flip_obj_face_line_winding(line)
+		if transformed_target_line and updated_line.is_empty():
+			_last_operation_error = "OBJ transform parse failed at line %d" % [i + 1]
+			return false
+		if updated_line != line:
+			lines[i] = updated_line
+			changed = true
+	if not changed:
+		return true
+	var output: String = "\n".join(lines)
+	if had_newline:
+		output += "\n"
+	if not _write_text_file_overwrite(path, output):
+		if _last_operation_error.is_empty():
+			_last_operation_error = "OBJ overwrite write failed"
+		return false
+	return true
+
+
+func _rotate_obj_file_overwrite(path: String, basis: Basis) -> bool:
+	var file: FileAccess = FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		_last_operation_error = "OBJ read open failed"
+		return false
+	var text: String = file.get_as_text()
+	file.close()
+	var had_newline: bool = text.ends_with("\n")
+	var lines: PackedStringArray = text.split("\n")
+	var changed: bool = false
+	for i in range(lines.size()):
+		var line: String = lines[i]
+		var updated_line: String = line
+		var transformed_target_line: bool = false
+		if line.begins_with("v ") or line.begins_with("v\t"):
+			transformed_target_line = true
+			updated_line = _transform_obj_vector3_line_with_basis(line, basis, false)
+		elif line.begins_with("vn ") or line.begins_with("vn\t"):
+			transformed_target_line = true
+			updated_line = _transform_obj_vector3_line_with_basis(line, basis, true)
+		if transformed_target_line and updated_line.is_empty():
+			_last_operation_error = "OBJ rotation parse failed at line %d" % [i + 1]
+			return false
+		if updated_line != line:
+			lines[i] = updated_line
+			changed = true
+	if not changed:
+		return true
+	var output: String = "\n".join(lines)
+	if had_newline:
+		output += "\n"
+	if not _write_text_file_overwrite(path, output):
+		if _last_operation_error.is_empty():
+			_last_operation_error = "OBJ overwrite write failed"
+		return false
+	return true
+
+
+func _scale_obj_vertex_line(line: String, factor: float) -> String:
+	var comment: String = ""
+	var body: String = line
+	var comment_idx: int = line.find("#")
+	if comment_idx >= 0:
+		body = line.substr(0, comment_idx).strip_edges(false, true)
+		comment = line.substr(comment_idx)
+	var parts: PackedStringArray = body.split(" ", false)
+	if parts.size() < 4:
+		parts = body.split("\t", false)
+	if parts.size() < 4:
+		return ""
+	if parts[0] != "v":
+		return line
+	var x_text: String = parts[1]
+	var y_text: String = parts[2]
+	var z_text: String = parts[3]
+	if not x_text.is_valid_float() or not y_text.is_valid_float() or not z_text.is_valid_float():
+		return ""
+	var x: float = float(x_text) * factor
+	var y: float = float(y_text) * factor
+	var z: float = float(z_text) * factor
+	if is_nan(x) or is_inf(x) or is_nan(y) or is_inf(y) or is_nan(z) or is_inf(z):
+		return ""
+	var out := "v %.6f %.6f %.6f" % [x, y, z]
+	for index in range(4, parts.size()):
+		out += " " + parts[index]
+	if not comment.is_empty():
+		out += " " + comment
+	return out
+
+
+func _transform_obj_vector3_line(line: String, axis_scale: Vector3, normalize_result: bool) -> String:
+	var comment: String = ""
+	var body: String = line
+	var comment_idx: int = line.find("#")
+	if comment_idx >= 0:
+		body = line.substr(0, comment_idx).strip_edges(false, true)
+		comment = line.substr(comment_idx)
+	var parts: PackedStringArray = body.split(" ", false)
+	if parts.size() < 4:
+		parts = body.split("\t", false)
+	if parts.size() < 4:
+		return ""
+	var prefix: String = parts[0]
+	if prefix != "v" and prefix != "vn":
+		return line
+	var x_text: String = parts[1]
+	var y_text: String = parts[2]
+	var z_text: String = parts[3]
+	if not x_text.is_valid_float() or not y_text.is_valid_float() or not z_text.is_valid_float():
+		return ""
+	var value := Vector3(float(x_text), float(y_text), float(z_text))
+	value = Vector3(value.x * axis_scale.x, value.y * axis_scale.y, value.z * axis_scale.z)
+	if normalize_result:
+		if value.is_zero_approx():
+			value = Vector3.ZERO
+		else:
+			value = value.normalized()
+	if not value.is_finite():
+		return ""
+	var out := "%s %.6f %.6f %.6f" % [prefix, value.x, value.y, value.z]
+	for index in range(4, parts.size()):
+		out += " " + parts[index]
+	if not comment.is_empty():
+		out += " " + comment
+	return out
+
+
+func _transform_obj_vector3_line_with_basis(line: String, basis: Basis, normalize_result: bool) -> String:
+	var comment: String = ""
+	var body: String = line
+	var comment_idx: int = line.find("#")
+	if comment_idx >= 0:
+		body = line.substr(0, comment_idx).strip_edges(false, true)
+		comment = line.substr(comment_idx)
+	var parts: PackedStringArray = body.split(" ", false)
+	if parts.size() < 4:
+		parts = body.split("\t", false)
+	if parts.size() < 4:
+		return ""
+	var prefix: String = parts[0]
+	if prefix != "v" and prefix != "vn":
+		return line
+	var x_text: String = parts[1]
+	var y_text: String = parts[2]
+	var z_text: String = parts[3]
+	if not x_text.is_valid_float() or not y_text.is_valid_float() or not z_text.is_valid_float():
+		return ""
+	var value := basis * Vector3(float(x_text), float(y_text), float(z_text))
+	if normalize_result:
+		if value.is_zero_approx():
+			value = Vector3.ZERO
+		else:
+			value = value.normalized()
+	if not value.is_finite():
+		return ""
+	var out := "%s %.6f %.6f %.6f" % [prefix, value.x, value.y, value.z]
+	for index in range(4, parts.size()):
+		out += " " + parts[index]
+	if not comment.is_empty():
+		out += " " + comment
+	return out
+
+
+func _flip_obj_face_line_winding(line: String) -> String:
+	var comment: String = ""
+	var body: String = line
+	var comment_idx: int = line.find("#")
+	if comment_idx >= 0:
+		body = line.substr(0, comment_idx).strip_edges(false, true)
+		comment = line.substr(comment_idx)
+	var parts: PackedStringArray = body.split(" ", false)
+	if parts.size() < 4:
+		parts = body.split("\t", false)
+	if parts.size() < 4:
+		return line
+	if parts[0] != "f":
+		return line
+	var face_tokens: PackedStringArray = PackedStringArray()
+	for idx in range(parts.size() - 1, 0, -1):
+		face_tokens.append(parts[idx])
+	var out: String = "f " + " ".join(face_tokens)
+	if not comment.is_empty():
+		out += " " + comment
+	return out
+
+
+func _scale_mesh_resource_overwrite(path: String, factor: float) -> bool:
+	var res: Resource = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
+	if not (res is Mesh):
+		_last_operation_error = "Mesh resource load failed or resource is not a Mesh"
+		return false
+	var source_mesh: Mesh = res as Mesh
+	var scaled_mesh := _scaled_array_mesh(source_mesh, factor)
+	if scaled_mesh == null:
+		_last_operation_error = "Scaled mesh rebuild failed"
+		return false
+	if source_mesh.resource_name.strip_edges().is_empty():
+		scaled_mesh.resource_name = path.get_file().get_basename()
+	else:
+		scaled_mesh.resource_name = source_mesh.resource_name
+	var err: int = ResourceSaver.save(scaled_mesh, path)
+	if err != OK:
+		_last_operation_error = "Mesh resource save failed (%s)" % error_string(err)
+	return err == OK
+
+
+func _transform_mesh_resource_overwrite(path: String, axis_scale: Vector3) -> bool:
+	var res: Resource = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
+	if not (res is Mesh):
+		_last_operation_error = "Mesh resource load failed or resource is not a Mesh"
+		return false
+	var source_mesh: Mesh = res as Mesh
+	var transformed_mesh := _transformed_triangle_mesh(source_mesh, axis_scale)
+	if transformed_mesh == null:
+		_last_operation_error = "Transformed mesh rebuild failed"
+		return false
+	if source_mesh.resource_name.strip_edges().is_empty():
+		transformed_mesh.resource_name = path.get_file().get_basename()
+	else:
+		transformed_mesh.resource_name = source_mesh.resource_name
+	var err: int = ResourceSaver.save(transformed_mesh, path)
+	if err != OK:
+		_last_operation_error = "Mesh resource save failed (%s)" % error_string(err)
+	return err == OK
+
+
+func _rotate_mesh_resource_overwrite(path: String, basis: Basis) -> bool:
+	var res: Resource = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
+	if not (res is Mesh):
+		_last_operation_error = "Mesh resource load failed or resource is not a Mesh"
+		return false
+	var source_mesh: Mesh = res as Mesh
+	var transformed_mesh := _transformed_triangle_mesh_with_basis(source_mesh, basis)
+	if transformed_mesh == null:
+		_last_operation_error = "Rotated mesh rebuild failed"
+		return false
+	if source_mesh.resource_name.strip_edges().is_empty():
+		transformed_mesh.resource_name = path.get_file().get_basename()
+	else:
+		transformed_mesh.resource_name = source_mesh.resource_name
+	var err: int = ResourceSaver.save(transformed_mesh, path)
+	if err != OK:
+		_last_operation_error = "Mesh resource save failed (%s)" % error_string(err)
+	return err == OK
+
+
+func _scaled_array_mesh(source_mesh: Mesh, factor: float) -> ArrayMesh:
+	if source_mesh == null or source_mesh.get_surface_count() <= 0:
+		return null
+	var out := ArrayMesh.new()
+	for surface_idx in range(source_mesh.get_surface_count()):
+		var arrays: Array = source_mesh.surface_get_arrays(surface_idx)
+		if arrays.is_empty() or arrays.size() <= Mesh.ARRAY_VERTEX:
+			continue
+		var vertices: PackedVector3Array = _as_packed_vector3_array(_get_surface_array_slot(arrays, Mesh.ARRAY_VERTEX))
+		if vertices.is_empty():
+			continue
+		for i in range(vertices.size()):
+			var scaled_vertex: Vector3 = vertices[i] * factor
+			if not scaled_vertex.is_finite():
+				return null
+			vertices[i] = scaled_vertex
+		arrays[Mesh.ARRAY_VERTEX] = vertices
+		var primitive: int = _get_surface_primitive_type(source_mesh, surface_idx)
+		out.add_surface_from_arrays(primitive, arrays)
+		var material: Material = source_mesh.surface_get_material(surface_idx)
+		if material != null:
+			out.surface_set_material(out.get_surface_count() - 1, material)
+	return out if out.get_surface_count() > 0 else null
+
+
+func _transformed_triangle_mesh(source_mesh: Mesh, axis_scale: Vector3) -> ArrayMesh:
+	if source_mesh == null or source_mesh.get_surface_count() <= 0:
+		return null
+	var out := ArrayMesh.new()
+	var reverse_winding: bool = _is_negative_handed_transform(axis_scale)
+	for surface_idx in range(source_mesh.get_surface_count()):
+		var arrays: Array = source_mesh.surface_get_arrays(surface_idx)
+		if arrays.is_empty() or arrays.size() <= Mesh.ARRAY_VERTEX:
+			continue
+		var source_vertices: PackedVector3Array = _as_packed_vector3_array(_get_surface_array_slot(arrays, Mesh.ARRAY_VERTEX))
+		if source_vertices.is_empty():
+			continue
+		var primitive: int = _get_surface_primitive_type(source_mesh, surface_idx)
+		var source_indices: PackedInt32Array = _as_packed_int32_array(_get_surface_array_slot(arrays, Mesh.ARRAY_INDEX))
+		var triangles: PackedInt32Array = _build_triangle_indices(primitive, source_vertices.size(), source_indices)
+		if triangles.is_empty():
+			continue
+		if reverse_winding:
+			for tri_idx in range(0, triangles.size(), 3):
+				var tmp: int = triangles[tri_idx + 1]
+				triangles[tri_idx + 1] = triangles[tri_idx + 2]
+				triangles[tri_idx + 2] = tmp
+		var out_arrays: Array = []
+		out_arrays.resize(Mesh.ARRAY_MAX)
+		var transformed_vertices: PackedVector3Array = PackedVector3Array()
+		transformed_vertices.resize(triangles.size())
+		for idx in range(triangles.size()):
+			var source_index: int = triangles[idx]
+			if source_index < 0 or source_index >= source_vertices.size():
+				return null
+			var vertex: Vector3 = source_vertices[source_index]
+			var transformed: Vector3 = Vector3(
+				vertex.x * axis_scale.x,
+				vertex.y * axis_scale.y,
+				vertex.z * axis_scale.z
+			)
+			if not transformed.is_finite():
+				return null
+			transformed_vertices[idx] = transformed
+		out_arrays[Mesh.ARRAY_VERTEX] = transformed_vertices
+		_copy_transformed_surface_attributes(arrays, out_arrays, source_vertices.size(), triangles, axis_scale, reverse_winding)
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out_arrays)
+		var material: Material = source_mesh.surface_get_material(surface_idx)
+		if material != null:
+			out.surface_set_material(out.get_surface_count() - 1, material)
+	return out if out.get_surface_count() > 0 else null
+
+
+func _transformed_triangle_mesh_with_basis(source_mesh: Mesh, basis: Basis) -> ArrayMesh:
+	if source_mesh == null or source_mesh.get_surface_count() <= 0:
+		return null
+	var out := ArrayMesh.new()
+	for surface_idx in range(source_mesh.get_surface_count()):
+		var arrays: Array = source_mesh.surface_get_arrays(surface_idx)
+		if arrays.is_empty() or arrays.size() <= Mesh.ARRAY_VERTEX:
+			continue
+		var source_vertices: PackedVector3Array = _as_packed_vector3_array(_get_surface_array_slot(arrays, Mesh.ARRAY_VERTEX))
+		if source_vertices.is_empty():
+			continue
+		var primitive: int = _get_surface_primitive_type(source_mesh, surface_idx)
+		var source_indices: PackedInt32Array = _as_packed_int32_array(_get_surface_array_slot(arrays, Mesh.ARRAY_INDEX))
+		var triangles: PackedInt32Array = _build_triangle_indices(primitive, source_vertices.size(), source_indices)
+		if triangles.is_empty():
+			continue
+		var out_arrays: Array = []
+		out_arrays.resize(Mesh.ARRAY_MAX)
+		var transformed_vertices: PackedVector3Array = PackedVector3Array()
+		transformed_vertices.resize(triangles.size())
+		for idx in range(triangles.size()):
+			var source_index: int = triangles[idx]
+			if source_index < 0 or source_index >= source_vertices.size():
+				return null
+			var transformed: Vector3 = basis * source_vertices[source_index]
+			if not transformed.is_finite():
+				return null
+			transformed_vertices[idx] = transformed
+		out_arrays[Mesh.ARRAY_VERTEX] = transformed_vertices
+		_copy_transformed_surface_attributes_with_basis(arrays, out_arrays, source_vertices.size(), triangles, basis)
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out_arrays)
+		var material: Material = source_mesh.surface_get_material(surface_idx)
+		if material != null:
+			out.surface_set_material(out.get_surface_count() - 1, material)
+	return out if out.get_surface_count() > 0 else null
+
+
+func _copy_transformed_surface_attributes(
+	source_arrays: Array,
+	out_arrays: Array,
+	source_vertex_count: int,
+	triangles: PackedInt32Array,
+	axis_scale: Vector3,
+	reverse_winding: bool
+) -> void:
+	var normals: PackedVector3Array = _as_packed_vector3_array(_get_surface_array_slot(source_arrays, Mesh.ARRAY_NORMAL))
+	if normals.size() == source_vertex_count:
+		var out_normals: PackedVector3Array = PackedVector3Array()
+		out_normals.resize(triangles.size())
+		for idx in range(triangles.size()):
+			out_normals[idx] = _transform_direction(normals[triangles[idx]], axis_scale)
+		out_arrays[Mesh.ARRAY_NORMAL] = out_normals
+
+	var tangents: PackedFloat32Array = _as_packed_float32_array(_get_surface_array_slot(source_arrays, Mesh.ARRAY_TANGENT))
+	if tangents.size() == source_vertex_count * 4:
+		var out_tangents: PackedFloat32Array = PackedFloat32Array()
+		out_tangents.resize(triangles.size() * 4)
+		var tangent_w_sign: float = -1.0 if reverse_winding else 1.0
+		for idx in range(triangles.size()):
+			var source_index: int = triangles[idx]
+			var tangent_base: int = source_index * 4
+			var tangent: Vector3 = Vector3(
+				tangents[tangent_base + 0],
+				tangents[tangent_base + 1],
+				tangents[tangent_base + 2]
+			)
+			tangent = _transform_direction(tangent, axis_scale)
+			var out_base: int = idx * 4
+			out_tangents[out_base + 0] = tangent.x
+			out_tangents[out_base + 1] = tangent.y
+			out_tangents[out_base + 2] = tangent.z
+			out_tangents[out_base + 3] = tangents[tangent_base + 3] * tangent_w_sign
+		out_arrays[Mesh.ARRAY_TANGENT] = out_tangents
+
+	_copy_vector2_slot(source_arrays, out_arrays, Mesh.ARRAY_TEX_UV, source_vertex_count, triangles)
+	_copy_vector2_slot(source_arrays, out_arrays, Mesh.ARRAY_TEX_UV2, source_vertex_count, triangles)
+	_copy_color_slot(source_arrays, out_arrays, Mesh.ARRAY_COLOR, source_vertex_count, triangles)
+	_copy_packed_numeric_slot(source_arrays, out_arrays, Mesh.ARRAY_BONES, source_vertex_count, triangles)
+	_copy_packed_numeric_slot(source_arrays, out_arrays, Mesh.ARRAY_WEIGHTS, source_vertex_count, triangles)
+	_copy_packed_numeric_slot(source_arrays, out_arrays, Mesh.ARRAY_CUSTOM0, source_vertex_count, triangles)
+	_copy_packed_numeric_slot(source_arrays, out_arrays, Mesh.ARRAY_CUSTOM1, source_vertex_count, triangles)
+	_copy_packed_numeric_slot(source_arrays, out_arrays, Mesh.ARRAY_CUSTOM2, source_vertex_count, triangles)
+	_copy_packed_numeric_slot(source_arrays, out_arrays, Mesh.ARRAY_CUSTOM3, source_vertex_count, triangles)
+
+
+func _copy_transformed_surface_attributes_with_basis(
+	source_arrays: Array,
+	out_arrays: Array,
+	source_vertex_count: int,
+	triangles: PackedInt32Array,
+	basis: Basis
+) -> void:
+	var normals: PackedVector3Array = _as_packed_vector3_array(_get_surface_array_slot(source_arrays, Mesh.ARRAY_NORMAL))
+	if normals.size() == source_vertex_count:
+		var out_normals: PackedVector3Array = PackedVector3Array()
+		out_normals.resize(triangles.size())
+		for idx in range(triangles.size()):
+			out_normals[idx] = _transform_direction_with_basis(normals[triangles[idx]], basis)
+		out_arrays[Mesh.ARRAY_NORMAL] = out_normals
+
+	var tangents: PackedFloat32Array = _as_packed_float32_array(_get_surface_array_slot(source_arrays, Mesh.ARRAY_TANGENT))
+	if tangents.size() == source_vertex_count * 4:
+		var out_tangents: PackedFloat32Array = PackedFloat32Array()
+		out_tangents.resize(triangles.size() * 4)
+		for idx in range(triangles.size()):
+			var source_index: int = triangles[idx]
+			var tangent_base: int = source_index * 4
+			var tangent: Vector3 = Vector3(
+				tangents[tangent_base + 0],
+				tangents[tangent_base + 1],
+				tangents[tangent_base + 2]
+			)
+			tangent = _transform_direction_with_basis(tangent, basis)
+			var out_base: int = idx * 4
+			out_tangents[out_base + 0] = tangent.x
+			out_tangents[out_base + 1] = tangent.y
+			out_tangents[out_base + 2] = tangent.z
+			out_tangents[out_base + 3] = tangents[tangent_base + 3]
+		out_arrays[Mesh.ARRAY_TANGENT] = out_tangents
+
+	_copy_vector2_slot(source_arrays, out_arrays, Mesh.ARRAY_TEX_UV, source_vertex_count, triangles)
+	_copy_vector2_slot(source_arrays, out_arrays, Mesh.ARRAY_TEX_UV2, source_vertex_count, triangles)
+	_copy_color_slot(source_arrays, out_arrays, Mesh.ARRAY_COLOR, source_vertex_count, triangles)
+	_copy_packed_numeric_slot(source_arrays, out_arrays, Mesh.ARRAY_BONES, source_vertex_count, triangles)
+	_copy_packed_numeric_slot(source_arrays, out_arrays, Mesh.ARRAY_WEIGHTS, source_vertex_count, triangles)
+	_copy_packed_numeric_slot(source_arrays, out_arrays, Mesh.ARRAY_CUSTOM0, source_vertex_count, triangles)
+	_copy_packed_numeric_slot(source_arrays, out_arrays, Mesh.ARRAY_CUSTOM1, source_vertex_count, triangles)
+	_copy_packed_numeric_slot(source_arrays, out_arrays, Mesh.ARRAY_CUSTOM2, source_vertex_count, triangles)
+	_copy_packed_numeric_slot(source_arrays, out_arrays, Mesh.ARRAY_CUSTOM3, source_vertex_count, triangles)
+
+
+func _copy_vector2_slot(source_arrays: Array, out_arrays: Array, slot: int, source_vertex_count: int, triangles: PackedInt32Array) -> void:
+	var source: PackedVector2Array = _as_packed_vector2_array(_get_surface_array_slot(source_arrays, slot))
+	if source.size() != source_vertex_count:
+		return
+	var out_values: PackedVector2Array = PackedVector2Array()
+	out_values.resize(triangles.size())
+	for idx in range(triangles.size()):
+		out_values[idx] = source[triangles[idx]]
+	out_arrays[slot] = out_values
+
+
+func _copy_color_slot(source_arrays: Array, out_arrays: Array, slot: int, source_vertex_count: int, triangles: PackedInt32Array) -> void:
+	var value: Variant = _get_surface_array_slot(source_arrays, slot)
+	if not (value is PackedColorArray):
+		return
+	var source: PackedColorArray = value as PackedColorArray
+	if source.size() != source_vertex_count:
+		return
+	var out_values: PackedColorArray = PackedColorArray()
+	out_values.resize(triangles.size())
+	for idx in range(triangles.size()):
+		out_values[idx] = source[triangles[idx]]
+	out_arrays[slot] = out_values
+
+
+func _copy_packed_numeric_slot(source_arrays: Array, out_arrays: Array, slot: int, source_vertex_count: int, triangles: PackedInt32Array) -> void:
+	var value: Variant = _get_surface_array_slot(source_arrays, slot)
+	if value is PackedFloat32Array:
+		var source_float: PackedFloat32Array = value as PackedFloat32Array
+		var stride_float: int = _attribute_stride(source_float.size(), source_vertex_count)
+		if stride_float <= 0:
+			return
+		var out_float: PackedFloat32Array = PackedFloat32Array()
+		out_float.resize(triangles.size() * stride_float)
+		for idx in range(triangles.size()):
+			var source_index: int = triangles[idx]
+			for offset in range(stride_float):
+				out_float[idx * stride_float + offset] = source_float[source_index * stride_float + offset]
+		out_arrays[slot] = out_float
+	elif value is PackedInt32Array:
+		var source_int: PackedInt32Array = value as PackedInt32Array
+		var stride_int: int = _attribute_stride(source_int.size(), source_vertex_count)
+		if stride_int <= 0:
+			return
+		var out_int: PackedInt32Array = PackedInt32Array()
+		out_int.resize(triangles.size() * stride_int)
+		for idx in range(triangles.size()):
+			var source_index: int = triangles[idx]
+			for offset in range(stride_int):
+				out_int[idx * stride_int + offset] = source_int[source_index * stride_int + offset]
+		out_arrays[slot] = out_int
+	elif value is PackedByteArray:
+		var source_bytes: PackedByteArray = value as PackedByteArray
+		var stride_bytes: int = _attribute_stride(source_bytes.size(), source_vertex_count)
+		if stride_bytes <= 0:
+			return
+		var out_bytes: PackedByteArray = PackedByteArray()
+		out_bytes.resize(triangles.size() * stride_bytes)
+		for idx in range(triangles.size()):
+			var source_index: int = triangles[idx]
+			for offset in range(stride_bytes):
+				out_bytes[idx * stride_bytes + offset] = source_bytes[source_index * stride_bytes + offset]
+		out_arrays[slot] = out_bytes
+
+
+func _attribute_stride(total_size: int, source_vertex_count: int) -> int:
+	if source_vertex_count <= 0 or total_size <= 0:
+		return -1
+	if (total_size % source_vertex_count) != 0:
+		return -1
+	return total_size / source_vertex_count
+
+
+func _transform_direction(direction: Vector3, axis_scale: Vector3) -> Vector3:
+	var transformed := Vector3(
+		direction.x * axis_scale.x,
+		direction.y * axis_scale.y,
+		direction.z * axis_scale.z
+	)
+	if transformed.is_zero_approx():
+		return transformed
+	return transformed.normalized()
+
+
+func _transform_direction_with_basis(direction: Vector3, basis: Basis) -> Vector3:
+	var transformed := basis * direction
+	if transformed.is_zero_approx():
+		return transformed
+	return transformed.normalized()
+
+
+func _is_valid_axis_scale(axis_scale: Vector3) -> bool:
+	return axis_scale.is_finite() \
+		and not is_zero_approx(axis_scale.x) \
+		and not is_zero_approx(axis_scale.y) \
+		and not is_zero_approx(axis_scale.z)
+
+
+func _is_negative_handed_transform(axis_scale: Vector3) -> bool:
+	return (axis_scale.x * axis_scale.y * axis_scale.z) < 0.0
+
+
+func _is_valid_basis_transform(basis: Basis) -> bool:
+	return basis.x.is_finite() and basis.y.is_finite() and basis.z.is_finite()
+
+
 func _collect_scene_files_recursive(dir_path: String, out: PackedStringArray) -> void:
 	var dir: DirAccess = DirAccess.open(dir_path)
 	if dir == null:
@@ -658,7 +1416,7 @@ func _build_obj_text(mesh: Mesh, object_name: String) -> String:
 
 func _build_obj_and_mtl_text(mesh: Mesh, object_name: String, mtl_file_name: String) -> Dictionary:
 	var lines: PackedStringArray = PackedStringArray()
-	lines.append("# Toolkit OBJ Export")
+	lines.append("# Densetsu Tool Suite OBJ Export")
 	lines.append("o " + _sanitize_obj_name(object_name))
 
 	var vertex_offset: int = 0
@@ -808,7 +1566,7 @@ func _build_mtl_text(material_names: PackedStringArray, materials: Array[Materia
 	if material_names.is_empty():
 		return ""
 	var lines: PackedStringArray = PackedStringArray()
-	lines.append("# Toolkit MTL Export")
+	lines.append("# Densetsu Tool Suite MTL Export")
 	for i in range(material_names.size()):
 		lines.append("")
 		var material_name: String = material_names[i]
@@ -1001,6 +1759,12 @@ func _as_packed_int32_array(value: Variant) -> PackedInt32Array:
 	return PackedInt32Array()
 
 
+func _as_packed_float32_array(value: Variant) -> PackedFloat32Array:
+	if value is PackedFloat32Array:
+		return value as PackedFloat32Array
+	return PackedFloat32Array()
+
+
 func _face_token(local_index: int, vertex_offset: int, uv_offset: int, normal_offset: int, has_uv: bool, has_normal: bool) -> String:
 	var v_idx: int = vertex_offset + local_index + 1
 	if has_uv and has_normal:
@@ -1048,3 +1812,28 @@ func _ensure_output_dir(path: String) -> void:
 	if dir_path.is_empty():
 		return
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir_path))
+
+
+func _write_text_file_overwrite(path: String, text: String) -> bool:
+	_ensure_output_dir(path)
+	var temp_path: String = path + ".densetsu_tmp"
+	var temp_file: FileAccess = FileAccess.open(temp_path, FileAccess.WRITE)
+	if temp_file == null:
+		_last_operation_error = "Temp write open failed"
+		return false
+	temp_file.store_string(text)
+	temp_file.close()
+	var absolute_target: String = ProjectSettings.globalize_path(path)
+	var absolute_temp: String = ProjectSettings.globalize_path(temp_path)
+	if FileAccess.file_exists(path):
+		var remove_err: Error = DirAccess.remove_absolute(absolute_target)
+		if remove_err != OK:
+			_last_operation_error = "Target remove failed (%s)" % error_string(remove_err)
+			DirAccess.remove_absolute(absolute_temp)
+			return false
+	var rename_err: Error = DirAccess.rename_absolute(absolute_temp, absolute_target)
+	if rename_err != OK:
+		_last_operation_error = "Temp rename failed (%s)" % error_string(rename_err)
+		DirAccess.remove_absolute(absolute_temp)
+		return false
+	return true

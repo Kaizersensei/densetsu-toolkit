@@ -1,0 +1,18 @@
+[gd_resource type="ShaderMaterial" script_class="EnvironmentBlend4WayShaderMaterial" load_steps=3 format=3]
+
+[ext_resource type="Shader" path="res://assets/materials/templates/environment_blend_4way.gdshader" id="1_shader"]
+[ext_resource type="Script" path="res://assets/materials/templates/EnvironmentBlend4WayShaderMaterial.gd" id="2_script"]
+
+[resource]
+resource_name = "EnvironmentBlend4Way"
+script = ExtResource("2_script")
+shader = ExtResource("1_shader")
+shader_parameter/control_world_min_xz = Vector2(-50, -50)
+shader_parameter/control_world_size_xz = Vector2(100, 100)
+shader_parameter/control_default_weights = Vector4(1, 0, 0, 0)
+shader_parameter/local_global_tint = Color(1, 1, 1, 1)
+shader_parameter/layer_r_albedo_color = Color(1, 1, 1, 1)
+shader_parameter/layer_g_albedo_color = Color(1, 1, 1, 1)
+shader_parameter/layer_b_albedo_color = Color(1, 1, 1, 1)
+shader_parameter/layer_a_albedo_color = Color(1, 1, 1, 1)
+shader_parameter/snow_albedo_color = Color(1, 1, 1, 1)
