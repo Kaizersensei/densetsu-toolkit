@@ -1,6 +1,6 @@
 # Densetsu Toolkit
 
-This project is the public-safe stock toolkit extraction for the Densetsu editor toolchain. It is a clean Godot project intended to boot in the editor without the private engine project's runtime setup or large content roots.
+This project is the public-safe Densetsu editor toolchain. It is a clean Godot project intended to boot in the editor as a new project with extended Godot functionality. Might work with ongoing projects, but that is untested as of now. Always backup!
 
 ## Included in stock v1
 
