@@ -1,6 +1,28 @@
 # Densetsu Toolkit
 
-This project is the public-safe Densetsu editor toolchain. It is a clean Godot project intended to boot in the editor as a new project with extended Godot functionality. Might work with ongoing projects, but that is untested as of now. Always backup!
+This repository distributes the public Densetsu editor toolchain. It is a detachment from our closed source game/engine.
+
+Included, at various levels of completion, but working:
+
+- Godot project
+- Some example scenes showcasing addons
+- All context tools except git workflows for security reasons 
+- Sky system with calendar and weather
+- A handful of new shaders and scripts to assist you in worldbuilding
+- The Terrain3D expansion and integration layer (Requires Terrain3D)
+- Scene authoring - Menu, dock, database (Requires Terrain3D and SQLite)
+- Filesystem browser context menus for quick asset manipulation/creation without other apps
+- Asset baking helpers
+- "drop and spread" supporting single and multiple objects, bound to shift+pgdown
+  
+It's a lot to go into details, but if your work leans heavily into asset production, world building, kitbashing, texture/material/3D mesh edition, my toolkit avoids the following:
+
+- constant switching between apps for minor corrections
+- moving files around between exporter apps and Godot
+- learning the workflows of several separate apps to do very little and very specific things with them
+- spending too much time fixing small issues
+
+You may (and likely will) find bugs. Might work with ongoing projects, but that is untested as of now. Always backup!
 
 ## Included in stock v1
 
@@ -17,19 +39,23 @@ The project also includes first-party dependency code required by those surfaces
 - selected `engine3d/tools` and `engine3d/water` helper/runtime files
 - minimal template, preset, authoring-data, and terrain seed assets required for first use
 
-## External optional dependencies
+# Setup & Dependencies
 
 The following addons are intentionally not vendored into this repository:
 
 - `terrain_3d`
 - `godot-sqlite`
-- `Tree3D`
-- `densetsu_selected_mesh_baker_native`
 
-### Install order for optional Terrain3D and SQLite workflows
+## Recommended setup
+
+To use the full feature set that depends on and integrates with Terrain3D and SQLite:
 
 1. Install `terrain_3d` into `res://addons/terrain_3d`
+https://github.com/TokisanGames/Terrain3D
+
 2. Install `godot-sqlite` into `res://addons/godot-sqlite`
+https://github.com/2shady4u/godot-sqlite
+
 3. Restart the editor
 
 ## Missing dependency behavior
@@ -40,16 +66,6 @@ Toolkit startup does not require the external addons above.
 - If `godot-sqlite` is missing, authoring workspace startup still succeeds and database-backed operations report that SQLite support must be installed.
 - Missing optional dependencies should not prevent editor boot, plugin parsing, or unrelated toolkit use.
 
-## Intentionally excluded from stock v1
+## Final note
 
-The extraction prunes source-project-coupled surfaces that are not appropriate for the public stock toolkit:
-
-- internal release and publish flows
-- private-source git and remote automation helpers
-- engine-project-specific build pipelines
-- large engine-only content families not required for toolkit function
-- third-party and native addons listed above
-
-## Validation target
-
-This extracted project is the validation target for toolkit boot health. The source engine project contains additional private/runtime dependencies and is not used as the acceptance gate for stock toolkit startup.
+This is an ongoing work and an extracted slice of another project. You may encounter issues with functions
