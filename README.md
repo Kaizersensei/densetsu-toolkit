@@ -66,6 +66,24 @@ Toolkit startup does not require the external addons above.
 - If `godot-sqlite` is missing, authoring workspace startup still succeeds and database-backed operations report that SQLite support must be installed.
 - Missing optional dependencies should not prevent editor boot, plugin parsing, or unrelated toolkit use.
 
+# Data Safety Disclaimer
+
+The **Densetsu Toolkit** is provided as-is and may perform operations that create, modify, move, convert, overwrite, or remove project files and associated data.
+
+While reasonable efforts are made to ensure that toolkit operations are safe and predictable, **Retraissance, the Densetsu development team, and individual contributors cannot be held liable for data loss, file corruption, project damage, lost work, or other consequences resulting directly or indirectly from use of the toolkit.**
+
+Use of the toolkit in a production environment **without version control and/or regular, independently maintained backups is strongly discouraged**.
+
+Before using tools that perform batch processing, conversion, optimization, automated editing, file replacement, or other potentially destructive operations, users should ensure that:
+
+* affected files are committed to a version-control system or otherwise recoverable;
+* current backups exist and have been verified;
+* important operations are tested on copies or non-critical project data first;
+* irreversible operations and their consequences are understood before execution.
+
+By using the Densetsu Toolkit, you accept responsibility for maintaining appropriate backups, versioning, and recovery procedures for your own projects and data.
+
+
 ## Final note
 
 This is an ongoing work and an extracted slice of another project. You may encounter issues with functions
